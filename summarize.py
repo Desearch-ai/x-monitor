@@ -26,8 +26,19 @@ SCRIPT_DIR = Path(__file__).parent
 WINDOW_FILE = SCRIPT_DIR / "tweets_window.json"
 CONFIG_FILE = SCRIPT_DIR / "config.json"
 
+# Any OpenAI-compatible endpoint works. To pay with gamma, point it at the gamma gateway:
+#   X_MONITOR_LLM_URL=https://<gateway>/v1  X_MONITOR_LLM_KEY=gg_...  X_MONITOR_LLM_MODEL=sn64/<model id>
 OPENROUTER_API = "https://openrouter.ai/api/v1/chat/completions"
 MODEL = "google/gemma-3-4b-it:free"
+
+
+def llm_endpoint() -> tuple:
+    """(chat completions URL, model, key): X_MONITOR_LLM_* when set, else OpenRouter."""
+    base = os.environ.get("X_MONITOR_LLM_URL", "").strip().rstrip("/")
+    url = f"{base}/chat/completions" if base else OPENROUTER_API
+    model = os.environ.get("X_MONITOR_LLM_MODEL", "").strip() or MODEL
+    key = os.environ.get("X_MONITOR_LLM_KEY") if base else os.environ.get("OPENROUTER_API_KEY")
+    return url, model, key
 
 
 def load_env():
@@ -105,15 +116,15 @@ def call_openrouter(prompt: str) -> str:
       that trickles bytes can hang indefinitely.  requests.post(timeout=N) enforces
       a hard wall-clock limit on the entire operation.
     """
-    api_key = os.environ.get("OPENROUTER_API_KEY")
+    url, model, api_key = llm_endpoint()
     if not api_key:
-        raise ValueError("OPENROUTER_API_KEY not set")
+        raise ValueError("X_MONITOR_LLM_KEY not set" if url != OPENROUTER_API else "OPENROUTER_API_KEY not set")
 
     try:
         resp = requests.post(
-            OPENROUTER_API,
+            url,
             json={
-                "model": MODEL,
+                "model": model,
                 "messages": [{"role": "user", "content": prompt}],
                 "max_tokens": 1500,
                 "temperature": 0.4,

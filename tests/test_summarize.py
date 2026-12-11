@@ -23,3 +23,16 @@ class SummarizeConfigTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TestLlmEndpoint(unittest.TestCase):
+    def test_openrouter_by_default(self):
+        with patch.dict('os.environ', {'OPENROUTER_API_KEY': 'or'}, clear=True):
+            self.assertEqual(summarize.llm_endpoint(), (summarize.OPENROUTER_API, summarize.MODEL, 'or'))
+
+    def test_gateway_when_set(self):
+        env = {'X_MONITOR_LLM_URL': 'https://gw.example/v1/', 'X_MONITOR_LLM_KEY': 'gg_x',
+               'X_MONITOR_LLM_MODEL': 'sn64/some-model', 'OPENROUTER_API_KEY': 'or'}
+        with patch.dict('os.environ', env, clear=True):
+            self.assertEqual(summarize.llm_endpoint(),
+                             ('https://gw.example/v1/chat/completions', 'sn64/some-model', 'gg_x'))
